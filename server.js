@@ -1,11 +1,15 @@
 import express from "express";
 import crypto from "crypto";
+import { createRrm } from "./rrm.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// RRM: paid orders -> invoices, abandoned card orders -> leads (rrm.js). Function declarations below are hoisted.
+const rrm = createRrm({ shopifyGraphQL, getShopifyToken, getBogToken, requiredEnv });
 
 const BOG_AUTH_URL =
   "https://oauth2.bog.ge/auth/realms/bog/protocol/openid-connect/token";
@@ -1500,6 +1504,10 @@ app.post("/api/bog/callback", async (req, res) => {
       console.log("Shopify order already paid:", order.name);
     }
 
+    // RRM (2026-12-14): a paid order -> RRM invoice + marked paid. Checked again with BOG's receipt,
+    // never awaited here, never throws. See rrm.js.
+    rrm.onPaid(numericOrderId, body.order_id || body.id || req.body.order_id);
+
     const total = order.currentTotalPriceSet?.shopMoney;
     const amount = Number(total?.amount || 0);
     const currency = total?.currencyCode || "GEL";
@@ -1522,6 +1530,13 @@ app.post("/api/bog/callback", async (req, res) => {
     console.error("BOG callback error:", error);
     return res.sendStatus(500);
   }
+});
+
+// Runs one look for abandoned card orders by hand. Hidden without TEST_ENDPOINTS_TOKEN.
+app.get("/test-rrm-unpaid", async (req, res) => {
+  const token = String(process.env.TEST_ENDPOINTS_TOKEN || "");
+  if (!token || req.query.token !== token) return res.sendStatus(404);
+  res.json(await rrm.sweepUnpaid());
 });
 
 app.get("/payment-success", (req, res) => {
@@ -1548,4 +1563,5 @@ app.get("/payment-failed", (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+  rrm.start();
 });

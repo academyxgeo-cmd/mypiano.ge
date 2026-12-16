@@ -682,7 +682,7 @@ async function createBogOrderForShopifyOrder(orderId, order) {
   return JSON.parse(text);
 }
 
-async function createTestBogOrder({ amount }) {
+async function createTestBogOrder({ amount, paymentMethods }) {
   const tokenData = await getBogToken();
   const token = tokenData.access_token;
   const appUrl = requiredEnv("APP_URL");
@@ -708,6 +708,11 @@ async function createTestBogOrder({ amount }) {
     },
     ttl: 30,
   };
+
+  // Only the diagnostic route supplies explicit payment methods.
+  if (Array.isArray(paymentMethods) && paymentMethods.length > 0) {
+    payload.payment_method = paymentMethods;
+  }
 
   const response = await fetch(BOG_CREATE_ORDER_URL, {
     method: "POST",
@@ -735,6 +740,10 @@ app.get("/", (req, res) => {
     <p><a href="/test-bog-auth">Test BOG Auth</a></p>
     <p><a href="/test-shopify-auth">Test Shopify Auth</a></p>
     <p><a href="/test-payment">Create 1 GEL Test Payment</a></p>
+    <p>Installment diagnostic v1 (test only; do not complete payment)</p>
+    <p><a href="/test-payment?method=auto">Test 750 GEL - automatic methods</a></p>
+    <p><a href="/test-payment?method=loan">Test 750 GEL - card + installment</a></p>
+    <p><a href="/test-payment?method=bnpl">Test 750 GEL - card + BNPL</a></p>
     <p><a href="/test-meta-config">Test Meta Config</a></p>
     <p><a href="/test-meta-purchase">Send Meta Test Purchase</a></p>
     <p>Direct checkout endpoint: <code>/checkout?variant_id=SHOPIFY_VARIANT_ID&quantity=1</code></p>
@@ -1080,7 +1089,22 @@ app.post("/api/vitvli-contact", async (req, res) => {
 
 app.get("/test-payment", async (req, res) => {
   try {
-    const bogOrder = await createTestBogOrder({ amount: 1 });
+    const method = req.query.method;
+    const diagnostics = {
+      auto: { amount: 750 },
+      loan: { amount: 750, paymentMethods: ["card", "bog_loan"] },
+      bnpl: { amount: 750, paymentMethods: ["card", "bnpl"] },
+    };
+
+    if (method !== undefined &&
+        (typeof method !== "string" ||
+         !Object.prototype.hasOwnProperty.call(diagnostics, method))) {
+      return res.status(400).json({ ok: false, error: "Invalid test method" });
+    }
+
+    const options = method === undefined ? { amount: 1 } : diagnostics[method];
+    res.set("Cache-Control", "no-store");
+    const bogOrder = await createTestBogOrder(options);
     const redirectUrl = bogOrder._links?.redirect?.href;
 
     if (!redirectUrl) {

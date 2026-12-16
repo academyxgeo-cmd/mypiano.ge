@@ -646,7 +646,6 @@ async function createBogOrderForShopifyOrder(orderId, order) {
   }
 
   const payload = {
-    payment_method: ["card"],
     callback_url: `${appUrl}/api/bog/callback`,
     external_order_id: `MP-${orderId}`.slice(0, 25),
     purchase_units: purchaseUnits,
@@ -689,7 +688,6 @@ async function createTestBogOrder({ amount }) {
   const appUrl = requiredEnv("APP_URL");
 
   const payload = {
-    payment_method: ["card"],
     callback_url: `${appUrl}/api/bog/callback`,
     external_order_id: `MP-test-${Date.now()}`.slice(0, 25),
     purchase_units: {
@@ -1388,7 +1386,7 @@ app.get("/checkout", async (req, res) => {
                   <div>→</div>
                 </div>
                 <h1>შეკვეთის გაფორმება</h1>
-                <p class="lead">შეავსეთ მონაცემები. შემდეგ გადახვალთ საქართველოს ბანკის დაცულ გვერდზე, სადაც შეძლებთ ბარათით გადახდას.</p>
+                <p class="lead">შეავსეთ მონაცემები. შემდეგ გადახვალთ საქართველოს ბანკის დაცულ გვერდზე, სადაც შეძლებთ ბარათით გადახდას ან ხელმისაწვდომი განვადების არჩევას.</p>
                 <form method="POST" action="/checkout">
                   <input type="hidden" name="variant_id" value="${escapeHtml(variantId)}" />
                   <input type="hidden" name="quantity" value="${escapeHtml(quantity)}" />
@@ -1403,7 +1401,7 @@ app.get("/checkout", async (req, res) => {
                     <div class="field"><label>მისამართი</label><input name="address1" autocomplete="street-address" required /></div>
                   </div>
                   <button class="pay-button" type="submit">
-                    ბარათით გადახდა${total > 0 ? ` — ${formatGel(total)}` : ""}
+                    ბარათით გადახდა / განვადება${total > 0 ? ` — ${formatGel(total)}` : ""}
                   </button>
                   <div class="fine-print">ღილაკზე დაჭერის შემდეგ შეიქმნება შეკვეთა და გადახვალთ საქართველოს ბანკის დაცულ გვერდზე გადახდის მეთოდის ასარჩევად.</div>
                 </form>
